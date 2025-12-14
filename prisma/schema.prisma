@@ -1,0 +1,114 @@
+// Prisma Schema para NicheStore
+// E-commerce minimalista de accesorios tecnológicos
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// PRODUCTOS Y CATEGORÍAS
+// ============================================
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("categories")
+}
+
+model Product {
+  id           String      @id @default(cuid())
+  name         String
+  slug         String      @unique
+  description  String
+  price        Decimal
+  comparePrice Decimal? // Precio anterior para mostrar descuento
+  stock        Int         @default(0)
+  images       String      @default("[]") // JSON string de URLs
+  featured     Boolean     @default(false)
+  active       Boolean     @default(true)
+
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([slug])
+  @@index([featured, active])
+  @@map("products")
+}
+
+// ============================================
+// ÓRDENES
+// ============================================
+
+model Order {
+  id          String @id @default(cuid())
+  orderNumber String @unique // Número legible: NS-20241214-XXXX
+  status      String @default("PENDING") // PENDING, PAID, PROCESSING, SHIPPED, DELIVERED, CANCELLED
+
+  // Información del cliente
+  customerEmail String
+  customerName  String
+
+  // Dirección de envío
+  shippingAddress String
+  shippingCity    String
+  shippingState   String
+  shippingZip     String
+  shippingCountry String @default("MX")
+
+  // Totales
+  subtotal     Decimal
+  shippingCost Decimal @default(0)
+  total        Decimal
+
+  // Items de la orden
+  items OrderItem[]
+
+  // Notas opcionales
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerEmail])
+  @@index([status])
+  @@index([orderNumber])
+  @@map("orders")
+}
+
+model OrderItem {
+  id String @id @default(cuid())
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  // Snapshot del producto al momento de la compra
+  productName  String
+  productPrice Decimal
+
+  quantity Int
+  total    Decimal
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
